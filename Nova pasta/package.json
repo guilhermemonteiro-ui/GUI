@@ -1,0 +1,14 @@
+{
+  "name": "dead-by-pixel",
+  "version": "2.1.0",
+  "description": "Dead by Pixel - Enhanced Edition with Online Multiplayer (P2P)",
+  "main": "server.js",
+  "scripts": {
+    "server": "node server.js",
+    "start": "node server.js",
+    "deploy": "echo Deploy: push to GitHub and enable Pages in Settings"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

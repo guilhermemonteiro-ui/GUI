@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Dead by Pixel - Servidor P2P</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #0a0a10; 
+            font-family: 'Courier New', monospace; 
+            color: #ccc; 
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h1 { color: #cc0000; text-shadow: 0 0 10px #ff000066; margin-bottom: 5px; }
+        h2 { color: #666; font-size: 0.9em; margin-bottom: 20px; font-weight: normal; }
+        .panel {
+            background: #0f0f18;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 20px;
+            max-width: 600px;
+            width: 100%;
+            margin: 10px 0;
+        }
+        .panel h3 { color: #ff6666; margin-bottom: 12px; }
+        button {
+            font-family: inherit;
+            padding: 10px 20px;
+            background: #8b0000;
+            border: 1px solid #cc0000;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 0.9em;
+            transition: all 0.2s;
+            margin: 4px;
+        }
+        button:hover { background: #aa0000; box-shadow: 0 0 10px #ff000033; }
+        button:disabled { background: #333; border-color: #555; color: #777; cursor: default; box-shadow: none; }
+        input {
+            font-family: inherit;
+            padding: 8px 12px;
+            background: #1a1a24;
+            border: 1px solid #444;
+            color: #ddd;
+            border-radius: 4px;
+            width: 100%;
+            margin: 4px 0;
+        }
+        input:focus { outline: none; border-color: #ff4444; }
+        .room-code {
+            font-size: 2em;
+            color: #ffaa00;
+            text-align: center;
+            padding: 15px;
+            background: #1a1500;
+            border: 2px solid #ffaa00;
+            border-radius: 6px;
+            letter-spacing: 8px;
+            margin: 10px 0;
+            text-shadow: 0 0 10px #ffaa0066;
+        }
+        .log {
+            background: #050508;
+            border: 1px solid #222;
+            border-radius: 4px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.8em;
+            color: #888;
+            margin-top: 10px;
+        }
+        .log .msg { margin: 2px 0; }
+        .log .msg.success { color: #44ff44; }
+        .log .msg.error { color: #ff4444; }
+        .log .msg.info { color: #44aaff; }
+        .status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            margin: 4px 0;
+        }
+        .status.connected { background: #002200; color: #44ff44; border: 1px solid #004400; }
+        .status.waiting { background: #1a1500; color: #ffaa00; border: 1px solid #332200; }
+        .status.disconnected { background: #220000; color: #ff4444; border: 1px solid #440000; }
+        .players-list {
+            margin: 10px 0;
+            padding: 10px;
+            background: #0a0a14;
+            border-radius: 4px;
+        }
+        .player-entry {
+            padding: 4px 8px;
+            margin: 2px 0;
+            border-left: 3px solid #444;
+            font-size: 0.85em;
+        }
+        .player-entry.host { border-left-color: #ffaa00; }
+        .player-entry.peer { border-left-color: #44aaff; }
+        .instructions {
+            background: #0a0a14;
+            border: 1px solid #222;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            font-size: 0.8em;
+            color: #888;
+            line-height: 1.8;
+        }
+        .instructions strong { color: #ccc; }
+        .copy-btn {
+            padding: 4px 10px;
+            font-size: 0.75em;
+            background: #222;
+            border: 1px solid #444;
+        }
+        .copy-btn:hover { background: #333; }
+    </style>
+</head>
+<body>
+    <h1>☠ DEAD BY PIXEL ☠</h1>
+    <h2>Servidor Multiplayer P2P (sem Node.js necessário)</h2>
+
+    <div class="panel">
+        <h3>📡 Como Funciona</h3>
+        <div class="instructions">
+            <p>Este sistema usa <strong>WebRTC PeerConnection</strong> — conexão direta entre navegadores, sem servidor externo.</p>
+            <p>Usa o serviço gratuito <strong>PeerJS</strong> para facilitar a conexão.</p>
+            <br>
+            <p><strong>Passo 1:</strong> O HOST clica "Criar Sala" e compartilha o código.</p>
+            <p><strong>Passo 2:</strong> Os amigos abrem o <strong>index.html</strong>, vão em Online, colam o código e entram.</p>
+            <p><strong>Passo 3:</strong> O HOST inicia a partida quando todos estiverem prontos.</p>
+            <br>
+            <p>⚠️ Ambos os jogadores precisam estar com internet.</p>
+            <p>✅ Não precisa instalar nada! Funciona direto no navegador.</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>🎮 Criar / Gerenciar Sala</h3>
+        <button id="create-btn" onclick="createRoom()">🏠 Criar Sala (sou o Host)</button>
+        <div id="room-info" style="display:none;">
+            <div class="room-code" id="room-code-display">------</div>
+            <p style="text-align:center;font-size:0.8em;color:#888;">Compartilhe este código com seus amigos!</p>
+            <button class="copy-btn" onclick="copyCode()">📋 Copiar Código</button>
+            <div class="players-list" id="players-list">
+                <div class="player-entry host">👑 Você (Host) — Conectado</div>
+            </div>
+            <p style="font-size:0.8em;color:#888;margin-top:8px;">Aguardando jogadores... Quando todos entrarem, inicie pelo jogo (index.html).</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>📋 Log</h3>
+        <div class="log" id="log"></div>
+    </div>
+
+    <!-- PeerJS Library (CDN - no install needed) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <script>
+        let peer = null;
+        let connections = [];
+        let roomId = '';
+        
+        function log(msg, type = '') {
+            const logEl = document.getElementById('log');
+            const div = document.createElement('div');
+            div.className = 'msg ' + type;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            logEl.appendChild(div);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function createRoom() {
+            document.getElementById('create-btn').disabled = true;
+            log('Criando sala...', 'info');
+            
+            // Generate a short room code
+            roomId = 'dbp-' + Math.random().toString(36).substring(2, 8);
+            
+            peer = new Peer(roomId, {
+                debug: 0
+            });
+            
+            peer.on('open', (id) => {
+                log(`Sala criada com sucesso!`, 'success');
+                log(`Código: ${id.replace('dbp-', '').toUpperCase()}`, 'success');
+                
+                document.getElementById('room-info').style.display = 'block';
+                document.getElementById('room-code-display').textContent = id.replace('dbp-', '').toUpperCase();
+                
+                // Store in localStorage so the game page can access it
+                localStorage.setItem('dbp-host', 'true');
+                localStorage.setItem('dbp-room', id);
+                localStorage.setItem('dbp-players', '1');
+            });
+            
+            peer.on('connection', (conn) => {
+                log(`Jogador conectando...`, 'info');
+                connections.push(conn);
+                
+                conn.on('open', () => {
+                    let playerNum = connections.length + 1;
+                    log(`Jogador ${playerNum} conectado!`, 'success');
+                    
+                    // Update player list UI
+                    const list = document.getElementById('players-list');
+                    const div = document.createElement('div');
+                    div.className = 'player-entry peer';
+                    div.textContent = `🎮 Jogador ${playerNum} — Conectado`;
+                    list.appendChild(div);
+                    
+                    localStorage.setItem('dbp-players', (connections.length + 1).toString());
+                    
+                    // Send player their ID
+                    conn.send(JSON.stringify({ type: 'assignId', id: playerNum - 1, playerCount: connections.length + 1 }));
+                    
+                    // Notify all players of new count
+                    broadcastToAll({ type: 'playerCount', count: connections.length + 1 });
+                });
+                
+                conn.on('data', (data) => {
+                    // Relay data to all other connections
+                    try {
+                        const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+                        // Forward to all other peers
+                        for (let c of connections) {
+                            if (c !== conn && c.open) {
+                                c.send(typeof data === 'string' ? data : JSON.stringify(data));
+                            }
+                        }
+                        // Also handle locally if needed
+                        handlePeerData(parsed, conn);
+                    } catch(e) {}
+                });
+                
+                conn.on('close', () => {
+                    connections = connections.filter(c => c !== conn);
+                    log(`Um jogador desconectou. Restam: ${connections.length + 1}`, 'error');
+                    localStorage.setItem('dbp-players', (connections.length + 1).toString());
+                });
+            });
+            
+            peer.on('error', (err) => {
+                log(`Erro: ${err.message}`, 'error');
+                if (err.type === 'unavailable-id') {
+                    log('Código já em uso, gerando novo...', 'info');
+                    roomId = 'dbp-' + Math.random().toString(36).substring(2, 8);
+                    peer.destroy();
+                    createRoom();
+                }
+            });
+        }
+        
+        function broadcastToAll(data) {
+            const msg = JSON.stringify(data);
+            for (let c of connections) {
+                if (c.open) c.send(msg);
+            }
+        }
+        
+        function handlePeerData(data, fromConn) {
+            if (data.type === 'input') {
+                // Store input for game to read
+                let inputs = JSON.parse(localStorage.getItem('dbp-inputs') || '{}');
+                inputs[data.id] = data.keys;
+                localStorage.setItem('dbp-inputs', JSON.stringify(inputs));
+            }
+        }
+        
+        function copyCode() {
+            const code = document.getElementById('room-code-display').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                log('Código copiado!', 'success');
+            }).catch(() => {
+                // Fallback
+                prompt('Copie o código:', code);
+            });
+        }
+    </script>
+</body>
+</html>
